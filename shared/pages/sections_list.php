@@ -59,19 +59,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['rename_section'])) {
 
     $err = '';
 
-    if ($old_name === '') {
-        $err = 'Current section name is missing.';
-    } elseif ($new_name === '') {
-        $err = 'New section name is required.';
-    } elseif (mb_strlen($new_name) > 100) {
-        $err = 'Section name must be at most 100 characters.';
-    } elseif (!preg_match('/^[A-Za-z0-9\s\-_.()\/]+$/u', $new_name)) {
-        $err = 'Section name may only contain letters, numbers, spaces, dashes, underscores, dots, parentheses, or slashes.';
-    } elseif ($old_name === $new_name) {
-        $_SESSION['info'] = 'No changes — the new name is identical to the current one.';
-        $qs = http_build_query(array_filter($redirect_params));
-        header('Location: ' . URL_PREFIX . '/sections_list.php' . ($qs !== '' ? '?' . $qs : ''));
-        exit;
+    // Handle the multi-cluster dropdown selection
+    if (isset($_POST['is_mixed_cluster']) && $_POST['is_mixed_cluster'] == 1) {
+        $cluster = json_decode($_POST['target_cluster_json'] ?? '', true);
+        if ($cluster && isset($cluster['grade'])) {
+            $target_grade = trim((string)$cluster['grade']);
+            $target_sy = trim((string)($cluster['sy'] ?? ''));
+            $target_program = trim((string)($cluster['prog'] ?? ''));
+        } else {
+            $err = 'Invalid cluster selected.';
+        }
+    }
+
+    if ($err === '') {
+        if ($old_name === '') {
+            $err = 'Current section name is missing.';
+        } elseif ($new_name === '') {
+            $err = 'New section name is required.';
+        } elseif (mb_strlen($new_name) > 100) {
+            $err = 'Section name must be at most 100 characters.';
+        } elseif (!preg_match('/^[A-Za-z0-9\s\-_.()\/]+$/u', $new_name)) {
+            $err = 'Section name may only contain letters, numbers, spaces, dashes, underscores, dots, parentheses, or slashes.';
+        } elseif ($old_name === $new_name) {
+            $_SESSION['info'] = 'No changes — the new name is identical to the current one.';
+            $qs = http_build_query(array_filter($redirect_params));
+            header('Location: ' . URL_PREFIX . '/sections_list.php' . ($qs !== '' ? '?' . $qs : ''));
+            exit;
+        }
     }
 
     if ($err === '') {
@@ -1210,14 +1224,42 @@ require __DIR__ . '/../partials/sidebar.php';
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
                 <input type="hidden" name="rename_section" value="1">
                 <input type="hidden" name="old_section_name" value="<?= htmlspecialchars($sec_title) ?>">
-                <input type="hidden" name="target_grade" value="<?= htmlspecialchars($grade_level) ?>">
-                <input type="hidden" name="target_sy" value="<?= htmlspecialchars($school_year) ?>">
-                <input type="hidden" name="target_program" value="<?= htmlspecialchars($program) ?>">
+                
+                <?php 
+                    $is_mixed = count($roster_clusters) > 1;
+                    
+                    if ($is_mixed): 
+                ?>
+                    <input type="hidden" name="is_mixed_cluster" value="1">
+                <?php else: ?>
+                    <?php 
+                        $c = $roster_clusters[0] ?? ['grade_level'=>'', 'school_year'=>'', 'program'=>''];
+                    ?>
+                    <input type="hidden" name="target_grade" value="<?= htmlspecialchars($c['grade_level']) ?>">
+                    <input type="hidden" name="target_sy" value="<?= htmlspecialchars($c['school_year']) ?>">
+                    <input type="hidden" name="target_program" value="<?= htmlspecialchars($c['program']) ?>">
+                <?php endif; ?>
+                
                 <div class="modal-header">
                     <h5 class="modal-title"><i class="bi bi-pencil-square"></i> Update Section Name</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
+                    
+                    <?php if ($is_mixed): ?>
+                    <div class="mb-3">
+                        <label class="form-label" for="target_cluster_json">Target Cluster</label>
+                        <select id="target_cluster_json" name="target_cluster_json" class="form-select" required>
+                            <?php foreach ($roster_clusters as $c): 
+                                $label = _cluster_chip_label($c);
+                                $val = json_encode(['grade' => $c['grade_level'], 'sy' => $c['school_year'], 'prog' => $c['program']]);
+                            ?>
+                                <option value="<?= htmlspecialchars($val) ?>"><?= htmlspecialchars($label) ?> (<?= $c['total'] ?> students)</option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <?php endif; ?>
+
                     <div class="mb-3">
                         <label class="form-label">Current Name</label>
                         <input type="text" class="form-control" value="<?= htmlspecialchars($sec_title) ?>" readonly>
@@ -1230,7 +1272,14 @@ require __DIR__ . '/../partials/sidebar.php';
 
                     <div class="warning-note">
                         <i class="bi bi-exclamation-triangle-fill"></i>
-                        <div>This will update <strong><?= $sec_count ?> student record<?= $sec_count === 1 ? '' : 's' ?></strong> in this section for the selected cluster. Other sections with the same name in different grade/year/program clusters are unaffected.</div>
+                        <div>
+                            <?php if (!$is_mixed): ?>
+                                This will update <strong><?= $sec_count ?> student record<?= $sec_count === 1 ? '' : 's' ?></strong> in this section for the selected cluster. 
+                            <?php else: ?>
+                                This will update the student records for the selected cluster. 
+                            <?php endif; ?>
+                            Other sections with the same name in different grade/year/program clusters are unaffected.
+                        </div>
                     </div>
 
                     <div class="teacher-note">

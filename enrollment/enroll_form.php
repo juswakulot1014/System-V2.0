@@ -714,6 +714,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['is_4ps'] = 'Please answer the CCT/4Ps question.';
     }
 
+    /* ── Household ID Validation ── */
+    if (($_POST['is_4ps'] ?? '') === '1' && empty(trim((string)($_POST['household_id'] ?? '')))) {
+        $errors['household_id'] = 'Household ID is required for CCT/4Ps recipients.';
+    }
+
+    /* ── Household ID Validation ── */
+    if (($_POST['is_4ps'] ?? '') === '1' && empty(trim((string)($_POST['household_id'] ?? '')))) {
+        $errors['household_id'] = 'Household ID is required for CCT/4Ps recipients.';
+    }
+
     /* ── Strand ↔ Program pairing ── */
     if (empty($errors['strand']) && empty($errors['program'])) {
         $strand_v  = trim((string)($_POST['strand']  ?? ''));
@@ -1015,7 +1025,7 @@ $field_step_map = [
     'region' => 3, 'district' => 3, 'postal_code' => 3,
     'edu_level' => 4, 'school_name' => 4, 'school_address' => 4, 'year_completed' => 4,
     'school_year' => 5, 'grade_level' => 5, 'term' => 5, 'strand' => 5, 'program' => 5,
-    'household_id' => 5, 'entrance_data' => 5, 'upload' => 5,
+    'household_id' => 2, 'entrance_data' => 5, 'upload' => 5,
     'voucher_qualified' => 5, 'previous_school_name' => 5,
     'document_mismatch' => 5, 'photo_2x2' => 5,
 ];
@@ -1033,9 +1043,6 @@ if ($is_edit_mode) {
 }
 
 $initial_step = 1;
-if (isset($_GET['edit'])) {
-    $initial_step = 5;
-}
 if (!empty($_GET['step'])) {
     $initial_step = max(1, min($total_steps, (int)$_GET['step']));
 }
@@ -1968,15 +1975,22 @@ $JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_AP
                             <input type="text" name="ave_family_income" id="ave_family_income" placeholder=" " value="<?= htmlspecialchars($_POST['ave_family_income'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                             <label for="ave_family_income"><i class="fas fa-money-bill-wave me-1" aria-hidden="true"></i> <?= htmlspecialchars($t[$lang]['income'], ENT_QUOTES, 'UTF-8') ?></label>
                         </div>
-                        <div class="col-md-6 form-group <?= $field_has_error('is_4ps') ? 'error' : '' ?> <?= (isset($_POST['is_4ps']) && $_POST['is_4ps'] !== '') ? 'filled' : '' ?>">
-                            <select name="is_4ps" id="is_4ps" required aria-required="true">
-                                <option value="" disabled <?= !isset($_POST['is_4ps']) || $_POST['is_4ps'] === '' ? 'selected' : '' ?>></option>
-                                <option value="1" <?= (isset($_POST['is_4ps']) && $_POST['is_4ps'] == '1') ? 'selected' : '' ?>><?= htmlspecialchars($t[$lang]['yes'], ENT_QUOTES, 'UTF-8') ?></option>
-                                <option value="0" <?= (isset($_POST['is_4ps']) && $_POST['is_4ps'] == '0') ? 'selected' : '' ?>><?= htmlspecialchars($t[$lang]['no'], ENT_QUOTES, 'UTF-8') ?></option>
-                            </select>
-                            <label for="is_4ps"><i class="fas fa-hand-holding-usd me-1" aria-hidden="true"></i> <?= htmlspecialchars($t[$lang]['voucher_question'], ENT_QUOTES, 'UTF-8') ?></label>
-                            <?php if($field_has_error('is_4ps')): ?><span class="error-msg"><?= htmlspecialchars($errors['is_4ps'], ENT_QUOTES, 'UTF-8') ?></span><?php endif; ?>
-                        </div>
+                        <div class="col-md-6 form-group <?= $field_has_error('is_4ps') ? 'error' : '' ?>">
+    <select name="is_4ps" id="is_4ps" required aria-required="true">
+        <option value="" <?= ($_POST['is_4ps'] ?? '') === '' ? 'selected' : '' ?> disabled><?= htmlspecialchars($t[$lang]['select_placeholder'] ?? '— Select —', ENT_QUOTES, 'UTF-8') ?></option>
+        <option value="1" <?= ($_POST['is_4ps'] ?? '') === '1' ? 'selected' : '' ?>><?= htmlspecialchars($t[$lang]['yes'] ?? 'YES', ENT_QUOTES, 'UTF-8') ?></option>
+        <option value="0" <?= ($_POST['is_4ps'] ?? '') === '0' ? 'selected' : '' ?>><?= htmlspecialchars($t[$lang]['no'] ?? 'NO', ENT_QUOTES, 'UTF-8') ?></option>
+    </select>
+    <label for="is_4ps"><?= htmlspecialchars($t[$lang]['voucher_question'] ?? 'Are you a CCT/4Ps recipient? *', ENT_QUOTES, 'UTF-8') ?></label>
+    <?php if($field_has_error('is_4ps')): ?><span class="error-msg"><?= htmlspecialchars($errors['is_4ps'], ENT_QUOTES, 'UTF-8') ?></span><?php endif; ?>
+</div>
+
+<!-- Household ID (Hidden by default, shown via JS) -->
+<div class="col-md-6 form-group <?= $field_has_error('household_id') ? 'error' : '' ?> <?= ($_POST['is_4ps'] ?? '') === '1' ? '' : 'd-none' ?>" id="householdIdContainer">
+    <input type="text" name="household_id" id="household_id" placeholder=" " value="<?= htmlspecialchars($_POST['household_id'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+    <label for="household_id"><i class="fas fa-home me-1" aria-hidden="true"></i> <?= htmlspecialchars($t[$lang]['household'] ?? 'Household ID', ENT_QUOTES, 'UTF-8') ?></label>
+    <?php if($field_has_error('household_id')): ?><span class="error-msg"><?= htmlspecialchars($errors['household_id'], ENT_QUOTES, 'UTF-8') ?></span><?php endif; ?>
+</div>
 
                         <div class="col-12 mt-4">
                             <div class="section-header" style="border-bottom:none;padding-bottom:0">
@@ -3637,6 +3651,25 @@ document.addEventListener('DOMContentLoaded', function () {
         <?php unset($_SESSION['error']); ?>
     <?php endif; ?>
 });
+    // Toggle Household ID based on 4Ps selection
+    document.addEventListener('DOMContentLoaded', function() {
+        const is4PsSelect = document.getElementById('is_4ps');
+        const householdContainer = document.getElementById('householdIdContainer');
+        const householdInput = document.getElementById('household_id');
+
+        if (is4PsSelect && householdContainer && householdInput) {
+            function toggleHouseholdId() {
+                if (is4PsSelect.value === '1') {
+                    householdContainer.classList.remove('d-none');
+                } else {
+                    householdContainer.classList.add('d-none');
+                    householdInput.value = ''; 
+                }
+            }
+            toggleHouseholdId();
+            is4PsSelect.addEventListener('change', toggleHouseholdId);
+        }
+    });
 </script>
 </body>
 </html>

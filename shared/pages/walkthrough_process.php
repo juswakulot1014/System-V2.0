@@ -227,7 +227,7 @@ try {
         $gr = clean_string($rp('guardian_relation'), 60) ?: null;
         $gc = clean_string($rp('guardian_contact'), 15) ?: null;
         $hh = clean_string($rp('household_id'), 50) ?: null;
-        $ins->bind_param('issssssdsssss', $student_id, $fn, $fo, $fc, $mn, $mo, $mc, $ai, $i4, $gf, $gr, $gc, $hh);
+        $ins->bind_param('issssssdissss', $student_id, $fn, $fo, $fc, $mn, $mo, $mc, $ai, $i4, $gf, $gr, $gc, $hh);
         $ins->execute();
         $ins->close();
     }
@@ -317,7 +317,7 @@ try {
     $approved_at = $auto_approve ? date('Y-m-d H:i:s') : null;
 
     $ins->bind_param(
-        'issssssssisssssssiss',
+        'issssssssisssssisisis',
         $student_id, $sy_val, $grade_level, $term, $track, $strand_v, $program_v, $section,
         $household, $is_trans, $prev_name, $prev_addr,
         $prev_track, $prev_strand, $prev_prog, $prev_year,
@@ -383,11 +383,10 @@ try {
             if ($safe_name === '') $safe_name = 'document';
 
             $file_ins->bind_param(
-                'issssis',
+                'issssisi',
                 $student_id, $doc_label, $fn, $info['mime'], $safe_name,
                 $info['size'], $info['sha256'], $uploaded_by
             );
-            // Note: 7 placeholders above but bind_param shows 7 -- adjust
             $file_ins->execute();
         } catch (Throwable $fe) {
             error_log('walkthrough upload: ' . $fe->getMessage());
